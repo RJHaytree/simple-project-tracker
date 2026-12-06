@@ -3,13 +3,14 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use crate::http::api::ApiTokens;
-use crate::http::api::auth::{current_user, registrations, tokens};
+use crate::http::api::auth::{current_user, registrations, token_refreshes, tokens};
 
 pub fn routes(route: &mut Router) {
     route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
 
     route.post("/register", registrations::store);
     route.post("/tokens", tokens::store);
+    route.post("/tokens/refresh", token_refreshes::store);
 
     route.middleware(Authenticate::via::<ApiTokens>()).group(|route| {
         route.get("/user", current_user::show);

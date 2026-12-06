@@ -1,7 +1,7 @@
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
-use crate::domain::identity::User;
+use crate::domain::identity::{InvalidRefreshToken, User};
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
 use crate::routes;
 
@@ -20,6 +20,9 @@ pub fn configure() -> ApplicationBuilder {
                 .api(routes::api::routes)
                 .channels(routes::channels::routes)
                 .health("/up");
+        })
+        .with_errors(|errors, _| {
+            errors.status::<InvalidRefreshToken>(401);
         })
         .with_middleware(|middleware, _| {
             middleware.web(|web| {

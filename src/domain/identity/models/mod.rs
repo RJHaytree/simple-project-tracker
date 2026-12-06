@@ -1,6 +1,9 @@
-mod personal_access_token;
+mod access_token;
+mod device;
+mod refresh_token;
 mod user;
 
-pub use personal_access_token::PersonalAccessToken;
-pub(super) use personal_access_token::hash_token;
+pub use access_token::AccessToken;
+pub use device::Device;
+pub use refresh_token::RefreshToken;
 pub use user::{User, UserFactory};

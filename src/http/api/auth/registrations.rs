@@ -2,17 +2,14 @@ use laravel::http::Created;
 use laravel::prelude::*;
 
 use super::requests::Registration;
-use super::resources::IssuedToken;
+use super::resources::SignedIn;
 use crate::domain::identity::actions;
 
-pub async fn store(Valid(form): Valid<Registration>) -> laravel::Result<Created<IssuedToken>> {
+pub async fn store(Valid(form): Valid<Registration>) -> laravel::Result<Created<SignedIn>> {
     let (new_user, device_name) = form.into_new_user();
 
     let user = actions::register(&new_user).await?;
-    let token = actions::issue_token(&user, &device_name).await?;
+    let pair = actions::issue_tokens(&user, &device_name).await?;
 
-    Ok(Created(IssuedToken {
-        user: user.into(),
-        token,
-    }))
+    Ok(Created(SignedIn::new(user, pair)))
 }

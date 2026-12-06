@@ -4,10 +4,10 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::{ValidRequest, invalid};
 
 use super::requests::Login;
-use super::resources::IssuedToken;
+use super::resources::SignedIn;
 use crate::domain::identity::actions;
 
-pub async fn store(login: ValidRequest<Login>) -> laravel::Result<Created<IssuedToken>> {
+pub async fn store(login: ValidRequest<Login>) -> laravel::Result<Created<SignedIn>> {
     let limit = Limit::per_minute(5);
     let key = format!("login:{}|{}", login.email, login.request().ip());
 
@@ -20,17 +20,14 @@ pub async fn store(login: ValidRequest<Login>) -> laravel::Result<Created<Issued
 
     rate_limit::clear(&key).await?;
 
-    let token = actions::issue_token(&user, &login.device_name).await?;
+    let pair = actions::issue_tokens(&user, &login.device_name).await?;
 
-    Ok(Created(IssuedToken {
-        user: user.into(),
-        token,
-    }))
+    Ok(Created(SignedIn::new(user, pair)))
 }
 
 pub async fn destroy(request: Request) -> laravel::Result<NoContent> {
-    if let Some(plain) = request.bearer_token() {
-        actions::revoke_token(plain).await?;
+    if let Some(access_token) = request.bearer_token() {
+        actions::sign_out(access_token).await?;
     }
 
     Ok(NoContent)

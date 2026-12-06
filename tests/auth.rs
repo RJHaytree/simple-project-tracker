@@ -1,24 +1,31 @@
 use app::domain::identity::{User, actions};
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use laravel::time::ToSpan;
 
 #[laravel::test]
-async fn registering_creates_the_user_and_returns_a_token(app: Application) {
+async fn registering_creates_the_user_and_returns_a_token_pair(app: Application) {
     app.post("/api/register")
         .json(json!({
             "name": "Taylor",
             "email": "Taylor@Example.com",
             "password": "secret-password-123",
             "password_confirmation": "secret-password-123",
-            "device_name": "cli",
+            "device_name": "phone",
         }))
         .await
         .assert_created()
-        .assert_json(json!({ "user": { "name": "Taylor", "email": "taylor@example.com" } }))
-        .assert_json_path_where("token", |token: String| token.len() == 40)
+        .assert_json(json!({
+            "user": { "name": "Taylor", "email": "taylor@example.com" },
+            "token_type": "Bearer",
+            "expires_in": 900,
+            "refresh_token_expires_in": 2_592_000,
+        }))
+        .assert_json_path_where("access_token", |token: String| token.len() == 40)
+        .assert_json_path_where("refresh_token", |token: String| token.len() == 40)
         .assert_json_missing_path("user.password");
 
-    app.assert_database_count("personal_access_tokens", 1).await;
+    app.assert_database_has("devices", json!({ "name": "phone" })).await;
 }
 
 #[laravel::test]
@@ -31,7 +38,7 @@ async fn registering_with_a_taken_email_is_rejected(app: Application) -> laravel
             "email": "taylor@example.com",
             "password": "secret-password-123",
             "password_confirmation": "secret-password-123",
-            "device_name": "cli",
+            "device_name": "phone",
         }))
         .await
         .assert_unprocessable();
@@ -40,14 +47,16 @@ async fn registering_with_a_taken_email_is_rejected(app: Application) -> laravel
 }
 
 #[laravel::test]
-async fn logging_in_with_valid_credentials_returns_a_token(app: Application) -> laravel::Result<()> {
+async fn logging_in_with_valid_credentials_returns_a_token_pair(app: Application) -> laravel::Result<()> {
     create!(User::factory() { email: "taylor@example.com", password: "password" }).await?;
 
     app.post("/api/tokens")
-        .json(json!({ "email": "taylor@example.com", "password": "password", "device_name": "cli" }))
+        .json(json!({ "email": "taylor@example.com", "password": "password", "device_name": "phone" }))
         .await
         .assert_created()
-        .assert_json_path_where("token", |token: String| token.len() == 40);
+        .assert_json(json!({ "token_type": "Bearer" }))
+        .assert_json_path_where("access_token", |token: String| token.len() == 40)
+        .assert_json_path_where("refresh_token", |token: String| token.len() == 40);
 
     Ok(())
 }
@@ -57,11 +66,11 @@ async fn logging_in_with_a_wrong_password_is_rejected(app: Application) -> larav
     create!(User::factory() { email: "taylor@example.com", password: "password" }).await?;
 
     app.post("/api/tokens")
-        .json(json!({ "email": "taylor@example.com", "password": "wrong", "device_name": "cli" }))
+        .json(json!({ "email": "taylor@example.com", "password": "wrong", "device_name": "phone" }))
         .await
         .assert_unprocessable();
 
-    app.assert_database_empty("personal_access_tokens").await;
+    app.assert_database_empty("devices").await;
 
     Ok(())
 }
@@ -69,7 +78,7 @@ async fn logging_in_with_a_wrong_password_is_rejected(app: Application) -> larav
 #[laravel::test]
 async fn logging_in_is_throttled_after_five_failed_attempts(app: Application) -> laravel::Result<()> {
     create!(User::factory() { email: "taylor@example.com", password: "password" }).await?;
-    let wrong = json!({ "email": "taylor@example.com", "password": "wrong", "device_name": "cli" });
+    let wrong = json!({ "email": "taylor@example.com", "password": "wrong", "device_name": "phone" });
 
     for _ in 0..5 {
         app.post("/api/tokens").json(wrong.clone()).await.assert_unprocessable();
@@ -86,7 +95,7 @@ async fn the_current_user_requires_a_token(app: Application) {
 }
 
 #[laravel::test]
-async fn an_unknown_token_is_unauthorized(app: Application) {
+async fn an_unknown_access_token_is_unauthorized(app: Application) {
     app.get("/api/user")
         .token("not-a-real-token")
         .await
@@ -94,12 +103,12 @@ async fn an_unknown_token_is_unauthorized(app: Application) {
 }
 
 #[laravel::test]
-async fn a_valid_token_returns_the_current_user(app: Application) -> laravel::Result<()> {
+async fn a_valid_access_token_returns_the_current_user(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    let token = actions::issue_token(&user, "cli").await?;
+    let pair = actions::issue_tokens(&user, "phone").await?;
 
     app.get("/api/user")
-        .token(&token)
+        .token(&pair.access_token)
         .await
         .assert_ok()
         .assert_json(json!({ "id": user.id, "email": user.email }))
@@ -109,32 +118,164 @@ async fn a_valid_token_returns_the_current_user(app: Application) -> laravel::Re
 }
 
 #[laravel::test]
-async fn revoking_the_current_token_stops_it_working(app: Application) -> laravel::Result<()> {
+async fn an_expired_access_token_is_unauthorized(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    let token = actions::issue_token(&user, "cli").await?;
+    let pair = actions::issue_tokens(&user, "phone").await?;
 
-    app.delete("/api/tokens/current")
-        .token(&token)
+    app.travel(16.minutes());
+
+    app.get("/api/user")
+        .token(&pair.access_token)
         .await
-        .assert_no_content();
-
-    app.get("/api/user").token(&token).await.assert_unauthorized();
+        .assert_unauthorized();
 
     Ok(())
 }
 
 #[laravel::test]
-async fn revoking_one_token_leaves_the_users_other_tokens_working(app: Application) -> laravel::Result<()> {
+async fn refreshing_returns_a_new_token_pair(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    let phone = actions::issue_token(&user, "phone").await?;
-    let laptop = actions::issue_token(&user, "laptop").await?;
+    let pair = actions::issue_tokens(&user, "phone").await?;
+
+    let response = app
+        .post("/api/tokens/refresh")
+        .json(json!({ "refresh_token": pair.refresh_token }))
+        .await;
+
+    response
+        .assert_ok()
+        .assert_json(json!({ "token_type": "Bearer", "expires_in": 900 }));
+
+    let body = response.json();
+    assert_ne!(body["access_token"], json!(pair.access_token));
+    assert_ne!(body["refresh_token"], json!(pair.refresh_token));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn refreshing_works_after_the_access_token_has_expired(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let pair = actions::issue_tokens(&user, "phone").await?;
+
+    app.travel(1.hour());
+
+    app.post("/api/tokens/refresh")
+        .json(json!({ "refresh_token": pair.refresh_token }))
+        .await
+        .assert_ok();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn refreshing_retires_the_previous_access_token(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let pair = actions::issue_tokens(&user, "phone").await?;
+
+    let rotated = app
+        .post("/api/tokens/refresh")
+        .json(json!({ "refresh_token": pair.refresh_token }))
+        .await
+        .json();
+
+    app.get("/api/user")
+        .token(&pair.access_token)
+        .await
+        .assert_unauthorized();
+
+    let new_access_token = rotated["access_token"].as_str().unwrap_or_default();
+    app.get("/api/user").token(new_access_token).await.assert_ok();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn reusing_a_refresh_token_signs_the_device_out(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let pair = actions::issue_tokens(&user, "phone").await?;
+
+    let rotated = app
+        .post("/api/tokens/refresh")
+        .json(json!({ "refresh_token": pair.refresh_token }))
+        .await
+        .json();
+
+    app.post("/api/tokens/refresh")
+        .json(json!({ "refresh_token": pair.refresh_token }))
+        .await
+        .assert_unauthorized();
+
+    let new_access_token = rotated["access_token"].as_str().unwrap_or_default();
+    app.get("/api/user").token(new_access_token).await.assert_unauthorized();
+
+    let new_refresh_token = rotated["refresh_token"].as_str().unwrap_or_default();
+    app.post("/api/tokens/refresh")
+        .json(json!({ "refresh_token": new_refresh_token }))
+        .await
+        .assert_unauthorized();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_expired_refresh_token_is_unauthorized(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let pair = actions::issue_tokens(&user, "phone").await?;
+
+    app.travel(31.days());
+
+    app.post("/api/tokens/refresh")
+        .json(json!({ "refresh_token": pair.refresh_token }))
+        .await
+        .assert_unauthorized();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_unknown_refresh_token_is_unauthorized(app: Application) {
+    app.post("/api/tokens/refresh")
+        .json(json!({ "refresh_token": "not-a-real-token" }))
+        .await
+        .assert_unauthorized();
+}
+
+#[laravel::test]
+async fn signing_out_ends_both_tokens_for_that_device(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let pair = actions::issue_tokens(&user, "phone").await?;
 
     app.delete("/api/tokens/current")
-        .token(&phone)
+        .token(&pair.access_token)
         .await
         .assert_no_content();
 
-    app.get("/api/user").token(&laptop).await.assert_ok();
+    app.get("/api/user")
+        .token(&pair.access_token)
+        .await
+        .assert_unauthorized();
+
+    app.post("/api/tokens/refresh")
+        .json(json!({ "refresh_token": pair.refresh_token }))
+        .await
+        .assert_unauthorized();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn signing_out_one_device_leaves_other_devices_signed_in(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let phone = actions::issue_tokens(&user, "phone").await?;
+    let laptop = actions::issue_tokens(&user, "laptop").await?;
+
+    app.delete("/api/tokens/current")
+        .token(&phone.access_token)
+        .await
+        .assert_no_content();
+
+    app.get("/api/user").token(&laptop.access_token).await.assert_ok();
 
     Ok(())
 }

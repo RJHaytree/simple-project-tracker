@@ -13,7 +13,7 @@ This app is organized by business domain (after "Thinking in Domains in Laravel"
   - `data.rs` — plain input structs (DTOs) that actions accept
   - add `queries.rs`, `events.rs`, `states/` and so on only when a domain needs them; domains don't need identical shapes
 - `src/http/<app>/<feature>/` — **Application layer**: thin delivery code grouped by feature (`http/api/auth/`, `http/web/`). A feature holds its handlers (resource-oriented: `registrations::store`, `tokens::destroy`), `requests.rs` (`#[laravel::input]` structs that convert into domain data) and `resources.rs` (explicit JSON shapes; never serialize models directly). Handlers validate, call domain actions, and present the result.
-- `src/http/api/guards.rs` — `ApiTokens` bearer-token guard for `/api` routes (personal access tokens, Sanctum-style).
+- `src/http/api/guards.rs` — `ApiTokens` bearer-token guard for `/api` routes. Each sign-in creates a `Device` with a short-lived access token and a single-use, rotating refresh token (reuse signs the device out). Lifetimes come from `src/config/auth.rs` (`ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL`, in minutes).
 - `src/http/middleware/` — Shared HTTP middleware (including `HandleInertiaRequests`).
 - `src/support/` — Generic helpers that belong to no domain (create when first needed).
 - `src/routes/` — Route definitions (`web.rs`, `api.rs`, `channels.rs`).

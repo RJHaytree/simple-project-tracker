@@ -30,6 +30,13 @@ impl Registration {
 
 #[laravel::input]
 #[validate(anyone)]
+pub struct TokenRefresh {
+    #[validate(required)]
+    pub refresh_token: String,
+}
+
+#[laravel::input]
+#[validate(anyone)]
 pub struct Login {
     #[transform(lowercase)]
     #[validate(required, email)]

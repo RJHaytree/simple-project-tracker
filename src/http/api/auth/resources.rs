@@ -1,7 +1,7 @@
 use laravel::time::Timestamp;
 use serde::Serialize;
 
-use crate::domain::identity::User;
+use crate::domain::identity::{TokenPair, User};
 
 /// The public JSON shape of a user. Add fields here deliberately; the model is never serialized directly.
 #[derive(Serialize)]
@@ -23,9 +23,41 @@ impl From<User> for UserResource {
     }
 }
 
-/// A newly issued token and its owner. The plain-text token is only ever returned here.
+/// An OAuth 2.0-style token response, the shape mobile auth libraries expect.
 #[derive(Serialize)]
-pub struct IssuedToken {
+pub struct TokenResource {
+    pub token_type: &'static str,
+    pub access_token: String,
+    pub expires_in: u64,
+    pub refresh_token: String,
+    pub refresh_token_expires_in: u64,
+}
+
+impl From<TokenPair> for TokenResource {
+    fn from(pair: TokenPair) -> Self {
+        Self {
+            token_type: "Bearer",
+            access_token: pair.access_token,
+            expires_in: pair.access_token_expires_in_secs,
+            refresh_token: pair.refresh_token,
+            refresh_token_expires_in: pair.refresh_token_expires_in_secs,
+        }
+    }
+}
+
+/// A signed-in user with their first token pair.
+#[derive(Serialize)]
+pub struct SignedIn {
     pub user: UserResource,
-    pub token: String,
+    #[serde(flatten)]
+    pub tokens: TokenResource,
+}
+
+impl SignedIn {
+    pub fn new(user: User, pair: TokenPair) -> Self {
+        Self {
+            user: user.into(),
+            tokens: pair.into(),
+        }
+    }
 }

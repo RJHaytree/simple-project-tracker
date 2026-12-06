@@ -4,7 +4,7 @@ use laravel::prelude::*;
 
 use crate::domain::identity::{User, actions};
 
-/// Authenticates API requests by their `Authorization: Bearer` personal access token.
+/// Authenticates API requests by their `Authorization: Bearer` access token.
 #[singleton]
 pub struct ApiTokens;
 
@@ -12,10 +12,10 @@ impl RequestGuard for ApiTokens {
     type User = User;
 
     async fn user(&self, request: &Request) -> laravel::Result<Option<User>> {
-        let Some(plain) = request.bearer_token() else {
+        let Some(access_token) = request.bearer_token() else {
             return Ok(None);
         };
 
-        actions::authenticate_token(plain).await
+        actions::authenticate_access_token(access_token).await
     }
 }
