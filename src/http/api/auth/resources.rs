@@ -1,7 +1,7 @@
 use laravel::time::Timestamp;
 use serde::Serialize;
 
-use crate::domain::identity::{TokenPair, User};
+use crate::domain::identity::{Device, TokenPair, User};
 
 /// The public JSON shape of a user. Add fields here deliberately; the model is never serialized directly.
 #[derive(Serialize)]
@@ -19,6 +19,28 @@ impl From<User> for UserResource {
             name: user.name,
             email: user.email,
             email_verified_at: user.email_verified_at,
+        }
+    }
+}
+
+/// A signed-in device, as shown in the user's device list.
+#[derive(Serialize)]
+pub struct DeviceResource {
+    pub id: u64,
+    pub name: String,
+    pub last_used_at: Option<Timestamp>,
+    pub signed_in_at: Timestamp,
+    pub is_current: bool,
+}
+
+impl DeviceResource {
+    pub fn new(device: Device, current_id: Option<u64>) -> Self {
+        Self {
+            is_current: current_id == Some(device.id),
+            id: device.id,
+            name: device.name,
+            last_used_at: device.last_used_at,
+            signed_in_at: device.created_at,
         }
     }
 }

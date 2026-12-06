@@ -1,3 +1,4 @@
+use laravel::db;
 use laravel::model::create;
 use laravel::time::{Dates, Span};
 
@@ -7,14 +8,17 @@ use crate::domain::identity::{AccessToken, Device, RefreshToken, TokenPair, User
 
 /// Signs `user` in on a new device and issues its first access/refresh pair.
 pub async fn issue_tokens(user: &User, device_name: &str) -> laravel::Result<TokenPair> {
-    let device = create!(Device {
-        user_id: user.id,
-        name: device_name,
-        last_used_at: laravel::now(),
-    })
-    .await?;
+    db::transaction(async |_| {
+        let device = create!(Device {
+            user_id: user.id,
+            name: device_name,
+            last_used_at: laravel::now(),
+        })
+        .await?;
 
-    issue_pair(&device).await
+        issue_pair(&device).await
+    })
+    .await
 }
 
 pub(super) async fn issue_pair(device: &Device) -> laravel::Result<TokenPair> {

@@ -7,6 +7,13 @@ pub struct NewUser {
     pub password: Password,
 }
 
+/// How many rows a prune removed.
+pub struct PruneReport {
+    pub access_tokens: u64,
+    pub refresh_tokens: u64,
+    pub devices: u64,
+}
+
 /// A freshly issued access/refresh pair. The plain-text tokens are only ever available here.
 pub struct TokenPair {
     pub access_token: String,

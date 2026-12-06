@@ -6,6 +6,6 @@ mod errors;
 mod models;
 mod secret;
 
-pub use data::{NewUser, TokenPair};
+pub use data::{NewUser, PruneReport, TokenPair};
 pub use errors::InvalidRefreshToken;
-pub use models::{AccessToken, Device, RefreshToken, User, UserFactory};
+pub use models::{AccessToken, Device, DevicePolicy, RefreshToken, User, UserFactory};
