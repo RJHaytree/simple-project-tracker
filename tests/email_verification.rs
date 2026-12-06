@@ -1,4 +1,4 @@
-use app::domain::identity::{User, actions};
+use app::domain::identity::{User, sessions};
 use laravel::auth::VerificationEmail;
 use laravel::mail;
 use laravel::testing::prelude::*;
@@ -64,7 +64,7 @@ async fn the_link_from_registration_verifies_the_email(app: Application) {
 async fn opening_the_link_verifies_the_email(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let user = User::factory().unverified().create().await?;
-    let phone = actions::issue_tokens(&user, "phone").await?;
+    let phone = sessions::start(&user, "phone").await?;
 
     app.post("/api/email/verification-notification")
         .token(&phone.access_token)
@@ -90,7 +90,7 @@ async fn opening_the_link_verifies_the_email(app: Application) -> laravel::Resul
 async fn opening_the_link_twice_still_succeeds(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let user = User::factory().unverified().create().await?;
-    let phone = actions::issue_tokens(&user, "phone").await?;
+    let phone = sessions::start(&user, "phone").await?;
 
     app.post("/api/email/verification-notification")
         .token(&phone.access_token)
@@ -109,7 +109,7 @@ async fn opening_the_link_twice_still_succeeds(app: Application) -> laravel::Res
 async fn a_verified_user_is_not_sent_another_email(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let user = User::factory().create().await?;
-    let phone = actions::issue_tokens(&user, "phone").await?;
+    let phone = sessions::start(&user, "phone").await?;
 
     app.post("/api/email/verification-notification")
         .token(&phone.access_token)
@@ -126,7 +126,7 @@ async fn a_verified_user_is_not_sent_another_email(app: Application) -> laravel:
 async fn a_tampered_link_is_rejected(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let user = User::factory().unverified().create().await?;
-    let phone = actions::issue_tokens(&user, "phone").await?;
+    let phone = sessions::start(&user, "phone").await?;
 
     app.post("/api/email/verification-notification")
         .token(&phone.access_token)
@@ -144,7 +144,7 @@ async fn a_tampered_link_is_rejected(app: Application) -> laravel::Result<()> {
 async fn an_expired_link_is_rejected(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let user = User::factory().unverified().create().await?;
-    let phone = actions::issue_tokens(&user, "phone").await?;
+    let phone = sessions::start(&user, "phone").await?;
 
     app.post("/api/email/verification-notification")
         .token(&phone.access_token)
@@ -153,7 +153,7 @@ async fn an_expired_link_is_rejected(app: Application) -> laravel::Result<()> {
     let path = api_path_from(&mail.queued::<VerificationEmail>()[0].mailable().url);
 
     app.travel(61.minutes());
-    let refreshed = actions::refresh_tokens(&phone.refresh_token).await?;
+    let refreshed = sessions::refresh(&phone.refresh_token).await?;
 
     app.get(path).token(&refreshed.access_token).await.assert_forbidden();
 
@@ -165,8 +165,8 @@ async fn another_users_link_is_rejected(app: Application) -> laravel::Result<()>
     let mail = mail::fake();
     let owner = User::factory().unverified().create().await?;
     let stranger = User::factory().unverified().create().await?;
-    let owner_phone = actions::issue_tokens(&owner, "phone").await?;
-    let stranger_phone = actions::issue_tokens(&stranger, "phone").await?;
+    let owner_phone = sessions::start(&owner, "phone").await?;
+    let stranger_phone = sessions::start(&stranger, "phone").await?;
 
     app.post("/api/email/verification-notification")
         .token(&owner_phone.access_token)

@@ -4,32 +4,29 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use crate::http::api::ApiTokens;
-use crate::http::api::auth::{
-    current_user, devices, email_verifications, password_reset_links, password_resets, passwords, registrations,
-    token_refreshes, tokens,
-};
+use crate::http::api::auth::{accounts, passwords, sessions, verification};
 
 pub fn routes(route: &mut Router) {
     route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
 
-    route.post("/register", registrations::store);
-    route.post("/tokens", tokens::store);
-    route.post("/tokens/refresh", token_refreshes::store);
-    route.post("/password-reset-links", password_reset_links::store);
-    route.post("/password-resets", password_resets::store);
+    route.post("/register", accounts::registrations::store);
+    route.post("/tokens", sessions::tokens::store);
+    route.post("/tokens/refresh", sessions::token_refreshes::store);
+    route.post("/password-reset-links", passwords::reset_links::store);
+    route.post("/password-resets", passwords::resets::store);
 
     route.middleware(Authenticate::via::<ApiTokens>()).group(|route| {
-        route.get("/user", current_user::show);
-        route.put("/user/password", passwords::update);
-        route.delete("/tokens/current", tokens::destroy);
-        route.get("/devices", devices::index);
-        route.delete("/devices/{device}", devices::destroy);
+        route.get("/user", accounts::current_user::show);
+        route.put("/user/password", passwords::current::update);
+        route.delete("/tokens/current", sessions::tokens::destroy);
+        route.get("/devices", sessions::devices::index);
+        route.delete("/devices/{device}", sessions::devices::destroy);
 
         route
-            .post("/email/verification-notification", email_verifications::store)
+            .post("/email/verification-notification", verification::emails::store)
             .middleware(Throttle::per_minute(6).bucket("verification-resend"));
         route
-            .get("/verify-email/{id}/{hash}", email_verifications::verify)
+            .get("/verify-email/{id}/{hash}", verification::emails::verify)
             .middleware(Throttle::per_minute(6).bucket("verification-verify"));
     });
 

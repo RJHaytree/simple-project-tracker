@@ -1,4 +1,5 @@
-use app::domain::identity::{Device, User, actions};
+use app::domain::identity::User;
+use app::domain::identity::sessions::{self, Device};
 use laravel::testing::prelude::*;
 
 async fn device_for(access_token: &str) -> laravel::Result<Device> {
@@ -10,8 +11,8 @@ async fn device_for(access_token: &str) -> laravel::Result<Device> {
 #[laravel::test]
 async fn listing_devices_flags_the_current_one(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    let phone = actions::issue_tokens(&user, "phone").await?;
-    actions::issue_tokens(&user, "laptop").await?;
+    let phone = sessions::start(&user, "phone").await?;
+    sessions::start(&user, "laptop").await?;
 
     app.get("/api/devices")
         .token(&phone.access_token)
@@ -27,10 +28,10 @@ async fn listing_devices_flags_the_current_one(app: Application) -> laravel::Res
 #[laravel::test]
 async fn signed_out_devices_are_not_listed(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    let phone = actions::issue_tokens(&user, "phone").await?;
-    let laptop = actions::issue_tokens(&user, "laptop").await?;
+    let phone = sessions::start(&user, "phone").await?;
+    let laptop = sessions::start(&user, "laptop").await?;
 
-    actions::sign_out(&laptop.access_token).await?;
+    sessions::sign_out(&laptop.access_token).await?;
 
     app.get("/api/devices")
         .token(&phone.access_token)
@@ -46,8 +47,8 @@ async fn signed_out_devices_are_not_listed(app: Application) -> laravel::Result<
 async fn other_users_devices_are_not_listed(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let stranger = User::factory().create().await?;
-    let phone = actions::issue_tokens(&user, "phone").await?;
-    actions::issue_tokens(&stranger, "stranger-phone").await?;
+    let phone = sessions::start(&user, "phone").await?;
+    sessions::start(&stranger, "stranger-phone").await?;
 
     app.get("/api/devices")
         .token(&phone.access_token)
@@ -61,8 +62,8 @@ async fn other_users_devices_are_not_listed(app: Application) -> laravel::Result
 #[laravel::test]
 async fn a_user_can_sign_out_another_of_their_devices(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    let phone = actions::issue_tokens(&user, "phone").await?;
-    let laptop = actions::issue_tokens(&user, "laptop").await?;
+    let phone = sessions::start(&user, "phone").await?;
+    let laptop = sessions::start(&user, "laptop").await?;
     let laptop_device = device_for(&laptop.access_token).await?;
 
     app.delete(format!("/api/devices/{}", laptop_device.id))
@@ -82,8 +83,8 @@ async fn a_user_can_sign_out_another_of_their_devices(app: Application) -> larav
 async fn signing_out_someone_elses_device_is_not_found(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let stranger = User::factory().create().await?;
-    let phone = actions::issue_tokens(&user, "phone").await?;
-    let theirs = actions::issue_tokens(&stranger, "stranger-phone").await?;
+    let phone = sessions::start(&user, "phone").await?;
+    let theirs = sessions::start(&stranger, "stranger-phone").await?;
     let their_device = device_for(&theirs.access_token).await?;
 
     app.delete(format!("/api/devices/{}", their_device.id))

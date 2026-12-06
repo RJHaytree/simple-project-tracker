@@ -1,4 +1,4 @@
-use app::domain::identity::{User, actions};
+use app::domain::identity::{User, sessions};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
@@ -105,7 +105,7 @@ async fn an_unknown_access_token_is_unauthorized(app: Application) {
 #[laravel::test]
 async fn a_valid_access_token_returns_the_current_user(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    let pair = actions::issue_tokens(&user, "phone").await?;
+    let pair = sessions::start(&user, "phone").await?;
 
     app.get("/api/user")
         .token(&pair.access_token)
@@ -120,7 +120,7 @@ async fn a_valid_access_token_returns_the_current_user(app: Application) -> lara
 #[laravel::test]
 async fn an_expired_access_token_is_unauthorized(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    let pair = actions::issue_tokens(&user, "phone").await?;
+    let pair = sessions::start(&user, "phone").await?;
 
     app.travel(16.minutes());
 
@@ -135,7 +135,7 @@ async fn an_expired_access_token_is_unauthorized(app: Application) -> laravel::R
 #[laravel::test]
 async fn refreshing_returns_a_new_token_pair(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    let pair = actions::issue_tokens(&user, "phone").await?;
+    let pair = sessions::start(&user, "phone").await?;
 
     let response = app
         .post("/api/tokens/refresh")
@@ -156,7 +156,7 @@ async fn refreshing_returns_a_new_token_pair(app: Application) -> laravel::Resul
 #[laravel::test]
 async fn refreshing_works_after_the_access_token_has_expired(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    let pair = actions::issue_tokens(&user, "phone").await?;
+    let pair = sessions::start(&user, "phone").await?;
 
     app.travel(1.hour());
 
@@ -171,7 +171,7 @@ async fn refreshing_works_after_the_access_token_has_expired(app: Application) -
 #[laravel::test]
 async fn refreshing_retires_the_previous_access_token(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    let pair = actions::issue_tokens(&user, "phone").await?;
+    let pair = sessions::start(&user, "phone").await?;
 
     let rotated = app
         .post("/api/tokens/refresh")
@@ -193,7 +193,7 @@ async fn refreshing_retires_the_previous_access_token(app: Application) -> larav
 #[laravel::test]
 async fn reusing_a_refresh_token_signs_the_device_out(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    let pair = actions::issue_tokens(&user, "phone").await?;
+    let pair = sessions::start(&user, "phone").await?;
 
     let rotated = app
         .post("/api/tokens/refresh")
@@ -221,7 +221,7 @@ async fn reusing_a_refresh_token_signs_the_device_out(app: Application) -> larav
 #[laravel::test]
 async fn an_expired_refresh_token_is_unauthorized(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    let pair = actions::issue_tokens(&user, "phone").await?;
+    let pair = sessions::start(&user, "phone").await?;
 
     app.travel(31.days());
 
@@ -244,7 +244,7 @@ async fn an_unknown_refresh_token_is_unauthorized(app: Application) {
 #[laravel::test]
 async fn signing_out_ends_both_tokens_for_that_device(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    let pair = actions::issue_tokens(&user, "phone").await?;
+    let pair = sessions::start(&user, "phone").await?;
 
     app.delete("/api/tokens/current")
         .token(&pair.access_token)
@@ -267,8 +267,8 @@ async fn signing_out_ends_both_tokens_for_that_device(app: Application) -> larav
 #[laravel::test]
 async fn signing_out_one_device_leaves_other_devices_signed_in(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    let phone = actions::issue_tokens(&user, "phone").await?;
-    let laptop = actions::issue_tokens(&user, "laptop").await?;
+    let phone = sessions::start(&user, "phone").await?;
+    let laptop = sessions::start(&user, "laptop").await?;
 
     app.delete("/api/tokens/current")
         .token(&phone.access_token)

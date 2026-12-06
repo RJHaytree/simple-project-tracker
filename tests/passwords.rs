@@ -1,4 +1,4 @@
-use app::domain::identity::{User, actions};
+use app::domain::identity::{User, sessions};
 use laravel::auth::ResetPasswordEmail;
 use laravel::mail;
 use laravel::model::create;
@@ -76,7 +76,7 @@ async fn a_valid_reset_token_sets_the_new_password(app: Application) -> laravel:
 async fn resetting_the_password_signs_out_every_device(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let user = create!(User::factory() { email: "taylor@example.com" }).await?;
-    let phone = actions::issue_tokens(&user, "phone").await?;
+    let phone = sessions::start(&user, "phone").await?;
 
     app.post("/api/password-reset-links")
         .json(json!({ "email": "taylor@example.com" }))
@@ -155,7 +155,7 @@ async fn a_reset_token_only_works_once(app: Application) -> laravel::Result<()> 
 #[laravel::test]
 async fn changing_the_password_requires_the_current_one(app: Application) -> laravel::Result<()> {
     let user = create!(User::factory() { password: "old-password" }).await?;
-    let phone = actions::issue_tokens(&user, "phone").await?;
+    let phone = sessions::start(&user, "phone").await?;
 
     app.put("/api/user/password")
         .token(&phone.access_token)
@@ -174,7 +174,7 @@ async fn changing_the_password_requires_the_current_one(app: Application) -> lar
 #[laravel::test]
 async fn changing_the_password_sets_the_new_one(app: Application) -> laravel::Result<()> {
     let user = create!(User::factory() { email: "taylor@example.com", password: "old-password" }).await?;
-    let phone = actions::issue_tokens(&user, "phone").await?;
+    let phone = sessions::start(&user, "phone").await?;
 
     app.put("/api/user/password")
         .token(&phone.access_token)
@@ -197,8 +197,8 @@ async fn changing_the_password_sets_the_new_one(app: Application) -> laravel::Re
 #[laravel::test]
 async fn changing_the_password_keeps_this_device_and_signs_out_the_others(app: Application) -> laravel::Result<()> {
     let user = create!(User::factory() { password: "old-password" }).await?;
-    let phone = actions::issue_tokens(&user, "phone").await?;
-    let laptop = actions::issue_tokens(&user, "laptop").await?;
+    let phone = sessions::start(&user, "phone").await?;
+    let laptop = sessions::start(&user, "laptop").await?;
 
     app.put("/api/user/password")
         .token(&phone.access_token)

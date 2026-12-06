@@ -1,13 +1,7 @@
-//! Registration, sign-in, token refresh, sign-out, devices, passwords, and the current user.
+//! The authentication API, grouped like the `identity` domain it delivers.
 
-pub mod current_user;
-pub mod devices;
-pub mod email_verifications;
-pub mod password_reset_links;
-pub mod password_resets;
+pub mod accounts;
 pub mod passwords;
-pub mod registrations;
-mod requests;
 mod resources;
-pub mod token_refreshes;
-pub mod tokens;
+pub mod sessions;
+pub mod verification;

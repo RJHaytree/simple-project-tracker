@@ -1,12 +1,16 @@
-//! Who users are and how they prove it: accounts, credentials, devices, and their access/refresh tokens.
+//! Who users are and how they prove it, as four sub-domains:
+//!
+//! - [`accounts`]: users, registration, and credential checks
+//! - [`sessions`]: signed-in devices and their access/refresh tokens
+//! - [`passwords`]: password resets and changes
+//! - [`verification`]: email verification
+//!
+//! Each sub-domain exposes only what other code may use from its `mod.rs`.
 
-pub mod actions;
+pub mod accounts;
 mod app_links;
-mod data;
-mod errors;
-mod models;
-mod secret;
+pub mod passwords;
+pub mod sessions;
+pub mod verification;
 
-pub use data::{NewUser, PruneReport, TokenPair};
-pub use errors::InvalidRefreshToken;
-pub use models::{AccessToken, Device, DevicePolicy, RefreshToken, User, UserFactory};
+pub use accounts::User;

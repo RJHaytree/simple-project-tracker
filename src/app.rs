@@ -1,7 +1,8 @@
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
-use crate::domain::identity::{InvalidRefreshToken, User};
+use crate::domain::identity::User;
+use crate::domain::identity::sessions::InvalidRefreshToken;
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
 use crate::routes;
 

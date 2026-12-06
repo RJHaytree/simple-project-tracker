@@ -2,7 +2,7 @@ use laravel::auth::RequestGuard;
 use laravel::container::singleton;
 use laravel::prelude::*;
 
-use crate::domain::identity::{User, actions};
+use crate::domain::identity::{User, sessions};
 
 /// Authenticates API requests by their `Authorization: Bearer` access token.
 #[singleton]
@@ -16,6 +16,6 @@ impl RequestGuard for ApiTokens {
             return Ok(None);
         };
 
-        actions::authenticate_access_token(access_token).await
+        sessions::authenticate(access_token).await
     }
 }
