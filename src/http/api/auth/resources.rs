@@ -23,6 +23,12 @@ impl From<User> for UserResource {
     }
 }
 
+/// A plain confirmation, in the same `{ "message": … }` shape as the framework's error responses.
+#[derive(Serialize)]
+pub struct MessageResource {
+    pub message: &'static str,
+}
+
 /// A signed-in device, as shown in the user's device list.
 #[derive(Serialize)]
 pub struct DeviceResource {
