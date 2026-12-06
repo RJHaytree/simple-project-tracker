@@ -129,6 +129,11 @@ Each phase ships on its own with feature tests and a green CI run.
 
 1. **Projects core:** `Project`, ownership, CRUD, archive and restore, `ProjectPolicy`, verified
    email required, `{"data": …}` resources and pagination.
+   - [x] Scaffolded: tables, `Project` + `ProjectMember`, `create` action, `ProjectPolicy` (`view`,
+     `manage`), `GET /projects`, `POST /projects`, `GET /projects/{project}`, verified email,
+     `Data<T>` wrapper, 7 tests
+   - [ ] Remaining: `PATCH`/`DELETE`, archive and restore (409 on archived), `?archived=true`,
+     pagination `links`/`meta`, `role` as an enum
 2. **Members and invitations:** invite by email (accounts or not), accept, decline, cancel, remove,
    leave; invite email with an app link.
 3. **Tasks and activity:** task fields, status side effects, ordering and `move`, assignee checks,
