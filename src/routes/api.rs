@@ -9,16 +9,25 @@ use crate::http::api::auth::{accounts, passwords, sessions, verification};
 pub fn routes(route: &mut Router) {
     route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
 
+    route.prefix("/v1").group(|route| {
+        route.prefix("/auth").group(auth);
+    });
+
+    route.fallback(async || laravel::abort(404));
+}
+
+/// `/api/v1/auth/…`: accounts, sign-in and tokens, devices, passwords, and email verification.
+fn auth(route: &mut Router) {
     route.post("/register", accounts::registrations::store);
-    route.post("/tokens", sessions::tokens::store);
-    route.post("/tokens/refresh", sessions::token_refreshes::store);
-    route.post("/password-reset-links", passwords::reset_links::store);
-    route.post("/password-resets", passwords::resets::store);
+    route.post("/login", sessions::tokens::store);
+    route.post("/refresh", sessions::token_refreshes::store);
+    route.post("/forgot-password", passwords::reset_links::store);
+    route.post("/reset-password", passwords::resets::store);
 
     route.middleware(Authenticate::via::<ApiTokens>()).group(|route| {
-        route.get("/user", accounts::current_user::show);
-        route.put("/user/password", passwords::current::update);
-        route.delete("/tokens/current", sessions::tokens::destroy);
+        route.get("/me", accounts::current_user::show);
+        route.post("/logout", sessions::tokens::destroy);
+        route.put("/password", passwords::current::update);
         route.get("/devices", sessions::devices::index);
         route.delete("/devices/{device}", sessions::devices::destroy);
 
@@ -29,6 +38,4 @@ pub fn routes(route: &mut Router) {
             .get("/verify-email/{id}/{hash}", verification::emails::verify)
             .middleware(Throttle::per_minute(6).bucket("verification-verify"));
     });
-
-    route.fallback(async || laravel::abort(404));
 }

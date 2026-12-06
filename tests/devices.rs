@@ -14,7 +14,7 @@ async fn listing_devices_flags_the_current_one(app: Application) -> laravel::Res
     let phone = sessions::start(&user, "phone").await?;
     sessions::start(&user, "laptop").await?;
 
-    app.get("/api/devices")
+    app.get("/api/v1/auth/devices")
         .token(&phone.access_token)
         .await
         .assert_ok()
@@ -33,7 +33,7 @@ async fn signed_out_devices_are_not_listed(app: Application) -> laravel::Result<
 
     sessions::sign_out(&laptop.access_token).await?;
 
-    app.get("/api/devices")
+    app.get("/api/v1/auth/devices")
         .token(&phone.access_token)
         .await
         .assert_ok()
@@ -50,7 +50,7 @@ async fn other_users_devices_are_not_listed(app: Application) -> laravel::Result
     let phone = sessions::start(&user, "phone").await?;
     sessions::start(&stranger, "stranger-phone").await?;
 
-    app.get("/api/devices")
+    app.get("/api/v1/auth/devices")
         .token(&phone.access_token)
         .await
         .assert_json_count(1)
@@ -66,12 +66,12 @@ async fn a_user_can_sign_out_another_of_their_devices(app: Application) -> larav
     let laptop = sessions::start(&user, "laptop").await?;
     let laptop_device = device_for(&laptop.access_token).await?;
 
-    app.delete(format!("/api/devices/{}", laptop_device.id))
+    app.delete(format!("/api/v1/auth/devices/{}", laptop_device.id))
         .token(&phone.access_token)
         .await
         .assert_no_content();
 
-    app.get("/api/user")
+    app.get("/api/v1/auth/me")
         .token(&laptop.access_token)
         .await
         .assert_unauthorized();
@@ -87,17 +87,17 @@ async fn signing_out_someone_elses_device_is_not_found(app: Application) -> lara
     let theirs = sessions::start(&stranger, "stranger-phone").await?;
     let their_device = device_for(&theirs.access_token).await?;
 
-    app.delete(format!("/api/devices/{}", their_device.id))
+    app.delete(format!("/api/v1/auth/devices/{}", their_device.id))
         .token(&phone.access_token)
         .await
         .assert_not_found();
 
-    app.get("/api/user").token(&theirs.access_token).await.assert_ok();
+    app.get("/api/v1/auth/me").token(&theirs.access_token).await.assert_ok();
 
     Ok(())
 }
 
 #[laravel::test]
 async fn devices_require_a_token(app: Application) {
-    app.get("/api/devices").await.assert_unauthorized();
+    app.get("/api/v1/auth/devices").await.assert_unauthorized();
 }

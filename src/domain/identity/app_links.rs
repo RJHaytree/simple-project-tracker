@@ -4,7 +4,7 @@ use url::Url;
 
 use crate::config::frontend::Frontend;
 
-/// `{FRONTEND_URL}/password-reset/{token}?email=…`. The app posts the token to `/api/password-resets`.
+/// `{FRONTEND_URL}/password-reset/{token}?email=…`. The app posts the token to `/api/v1/auth/reset-password`.
 pub fn password_reset(token: &str, email: &str) -> laravel::Result<String> {
     let mut url = frontend_url(&["password-reset", token])?;
     url.query_pairs_mut().append_pair("email", email);
@@ -12,16 +12,17 @@ pub fn password_reset(token: &str, email: &str) -> laravel::Result<String> {
     Ok(url.into())
 }
 
-/// Turns the API's signed `/api/verify-email/{id}/{hash}?expires=…&signature=…` link into
+/// Turns the API's signed `/api/v1/auth/verify-email/{id}/{hash}?expires=…&signature=…` link into
 /// `{FRONTEND_URL}/verify-email/{id}/{hash}?expires=…&signature=…`. The app calls the API with the
-/// same path and query (prefixed with `/api`), so the signature still matches.
+/// same path and query (under `/api/v1/auth`), so the signature still matches. Whatever prefix the
+/// API route has is dropped, so the app link doesn't change when API versions do.
 pub fn email_verification(signed_api_url: &str) -> laravel::Result<String> {
     let signed = Url::parse(signed_api_url)?;
     let segments: Vec<&str> = signed
         .path_segments()
         .into_iter()
         .flatten()
-        .skip_while(|segment| *segment == "api")
+        .skip_while(|segment| *segment != "verify-email")
         .collect();
 
     let mut url = frontend_url(&segments)?;

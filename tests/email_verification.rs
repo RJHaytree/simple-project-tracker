@@ -6,20 +6,20 @@ use laravel::time::ToSpan;
 
 const FRONTEND: &str = "http://localhost:3000";
 
-/// The app opens `{FRONTEND_URL}/verify-email/…` and calls the API at `/api/verify-email/…` with the same path and query.
+/// The app opens `{FRONTEND_URL}/verify-email/…` and calls the API at `/api/v1/auth/verify-email/…` with the same path and query.
 fn api_path_from(app_link: &str) -> String {
     let path = app_link
         .strip_prefix(FRONTEND)
         .expect("verification links open the frontend");
 
-    format!("/api{path}")
+    format!("/api/v1/auth{path}")
 }
 
 #[laravel::test]
 async fn registering_emails_a_verification_link_into_the_app(app: Application) {
     let mail = mail::fake();
 
-    app.post("/api/register")
+    app.post("/api/v1/auth/register")
         .json(json!({
             "name": "Taylor",
             "email": "taylor@example.com",
@@ -44,7 +44,7 @@ async fn the_link_from_registration_verifies_the_email(app: Application) {
     let mail = mail::fake();
 
     let registered = app
-        .post("/api/register")
+        .post("/api/v1/auth/register")
         .json(json!({
             "name": "Taylor",
             "email": "taylor@example.com",
@@ -66,7 +66,7 @@ async fn opening_the_link_verifies_the_email(app: Application) -> laravel::Resul
     let user = User::factory().unverified().create().await?;
     let phone = sessions::start(&user, "phone").await?;
 
-    app.post("/api/email/verification-notification")
+    app.post("/api/v1/auth/email/verification-notification")
         .token(&phone.access_token)
         .await
         .assert_ok();
@@ -78,7 +78,7 @@ async fn opening_the_link_verifies_the_email(app: Application) -> laravel::Resul
         .assert_ok()
         .assert_json(json!({ "message": "Your email is verified." }));
 
-    app.get("/api/user")
+    app.get("/api/v1/auth/me")
         .token(&phone.access_token)
         .await
         .assert_json_path_where("email_verified_at", |verified_at: Option<String>| verified_at.is_some());
@@ -92,7 +92,7 @@ async fn opening_the_link_twice_still_succeeds(app: Application) -> laravel::Res
     let user = User::factory().unverified().create().await?;
     let phone = sessions::start(&user, "phone").await?;
 
-    app.post("/api/email/verification-notification")
+    app.post("/api/v1/auth/email/verification-notification")
         .token(&phone.access_token)
         .await
         .assert_ok();
@@ -111,7 +111,7 @@ async fn a_verified_user_is_not_sent_another_email(app: Application) -> laravel:
     let user = User::factory().create().await?;
     let phone = sessions::start(&user, "phone").await?;
 
-    app.post("/api/email/verification-notification")
+    app.post("/api/v1/auth/email/verification-notification")
         .token(&phone.access_token)
         .await
         .assert_ok()
@@ -128,7 +128,7 @@ async fn a_tampered_link_is_rejected(app: Application) -> laravel::Result<()> {
     let user = User::factory().unverified().create().await?;
     let phone = sessions::start(&user, "phone").await?;
 
-    app.post("/api/email/verification-notification")
+    app.post("/api/v1/auth/email/verification-notification")
         .token(&phone.access_token)
         .await
         .assert_ok();
@@ -146,7 +146,7 @@ async fn an_expired_link_is_rejected(app: Application) -> laravel::Result<()> {
     let user = User::factory().unverified().create().await?;
     let phone = sessions::start(&user, "phone").await?;
 
-    app.post("/api/email/verification-notification")
+    app.post("/api/v1/auth/email/verification-notification")
         .token(&phone.access_token)
         .await
         .assert_ok();
@@ -168,7 +168,7 @@ async fn another_users_link_is_rejected(app: Application) -> laravel::Result<()>
     let owner_phone = sessions::start(&owner, "phone").await?;
     let stranger_phone = sessions::start(&stranger, "phone").await?;
 
-    app.post("/api/email/verification-notification")
+    app.post("/api/v1/auth/email/verification-notification")
         .token(&owner_phone.access_token)
         .await
         .assert_ok();
@@ -184,5 +184,5 @@ async fn another_users_link_is_rejected(app: Application) -> laravel::Result<()>
 
 #[laravel::test]
 async fn verifying_requires_a_token(app: Application) {
-    app.get("/api/verify-email/1/abc").await.assert_unauthorized();
+    app.get("/api/v1/auth/verify-email/1/abc").await.assert_unauthorized();
 }

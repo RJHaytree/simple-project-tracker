@@ -20,7 +20,7 @@ This app is organized by business domain (after "Thinking in Domains in Laravel"
 - Policies sit in the model's file (`DevicePolicy` in `identity/sessions/models/device.rs`). Hide other users' records with `Access::deny_as_not_found()` (404), not 403.
 - `src/http/middleware/` — Shared HTTP middleware (including `HandleInertiaRequests`).
 - `src/support/` — Generic helpers that belong to no domain (create when first needed).
-- `src/routes/` — Route definitions (`web.rs`, `api.rs`, `channels.rs`).
+- `src/routes/` — Route definitions (`web.rs`, `api.rs`, `channels.rs`). API routes are versioned: everything lives under `/api/v1/…`, one function per area in `routes/api.rs` (`auth` → `/api/v1/auth/…`; new domains add a sibling, e.g. `projects` → `/api/v1/projects`). Auth endpoints use action-style names (`/auth/login`, `/auth/logout`, `/auth/me`, `/auth/refresh`); domain resources use RESTful resource routes. A breaking change goes in a new `/v2` group, not by changing `/v1`.
 - `src/config/` — Application configuration structs.
 - `src/console/` — Console commands.
 - `src/events/` & `src/listeners/` — Application events and listeners.
