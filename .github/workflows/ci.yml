@@ -22,8 +22,7 @@ jobs:
             # Override .cargo/config.toml's shared local build-dir for rust-cache...
             CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
             DB_CONNECTION: sqlite
-            # Parallel tests rebuild their SQLite copies at boot; slow runners can outlast the default 5s busy timeout...
-            DATABASE_URL: sqlite://storage/app/database.sqlite?mode=rwc&busy_timeout=30000
+            DATABASE_URL: sqlite://storage/app/database.sqlite?mode=rwc
         steps:
             - uses: actions/checkout@v7
 

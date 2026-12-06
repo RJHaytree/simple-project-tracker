@@ -15,6 +15,9 @@ pub fn configure() -> ApplicationBuilder {
             ("BCRYPT_ROUNDS", "4"),
             ("BROADCAST_CONNECTION", "discard"),
             ("CACHE_STORE", "memory"),
+            // Each test gets its own in-memory database. Shared SQLite file copies race under
+            // parallel tests in laravel-rust 0.2 ("database is locked" at boot)...
+            ("DATABASE_URL", "sqlite://?mode=memory"),
             ("FEATURE_STORE", "memory"),
             ("INERTIA_SSR", "false"),
             ("MAIL_MAILER", "log"),

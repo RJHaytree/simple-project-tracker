@@ -28,7 +28,7 @@ This app is organized by business domain (after "Thinking in Domains in Laravel"
 
 ## Commands
 
-- Run tests: `cargo test` (filter by name, e.g. `cargo test posts`)
+- Run tests: `cargo test` on Linux/macOS/CI (filter by name, e.g. `cargo test posts`). On Windows use `./scripts/test.ps1` (same arguments), which runs them in a Linux container; laravel-rust 0.2 can't boot SQLite test databases on Windows. Tests use in-memory SQLite (`src/testing.rs`).
 - Run app commands: `laravel <command>` (e.g. `laravel route:list`, `laravel list`, `laravel migrate`), or `cargo run -- <command>` if the `laravel` CLI is not installed
 - Lint Rust: `cargo clippy --all-targets`
 - Format Rust: `cargo fmt`
