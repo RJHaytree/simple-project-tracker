@@ -12,7 +12,7 @@ pub async fn store(
     reset_tokens: Passwords<User>,
     form: ValidRequest<ForgotPassword>,
 ) -> laravel::Result<Json<MessageResource>> {
-    let key = format!("password-reset-link:{}", form.request().ip());
+    let key = format!("password-reset-link:{}", form.request().ip_network());
     rate_limit::attempt(&key, Limit::per_minute(6)).await??;
 
     passwords::send_reset_link(&reset_tokens, &form.email).await?;

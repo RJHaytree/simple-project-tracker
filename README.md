@@ -9,7 +9,7 @@ A project tracker built as a Turborepo monorepo: a JSON API written in Rust with
 
 | Path | What it is |
 | --- | --- |
-| `apps/api` | The JSON API (Laravel for Rust 0.2, SQLite in development) |
+| `apps/api` | The JSON API (Laravel for Rust 0.5, SQLite in development) |
 | `apps/web` | The web front end (TanStack Start) — not created yet |
 | `docs/plans` | Design plans, e.g. [`projects-domain.md`](docs/plans/projects-domain.md) |
 | `.github/workflows` | CI: formatting, clippy and the API test suite on Linux |
@@ -27,7 +27,6 @@ A project tracker built as a Turborepo monorepo: a JSON API written in Rust with
 
 - Rust 1.99+ and the [Laravel CLI](https://laravel.com/rust/docs/installation)
 - Node.js 22.18+ (or 24.11+) and npm
-- Docker Desktop, to run the API tests on Windows (see [Testing](#testing))
 
 ## Getting started
 
@@ -96,9 +95,7 @@ The API has feature tests for every endpoint, run on in-memory SQLite.
 
 ```sh
 cd apps/api
-cargo test                      # Linux, macOS and CI
-./scripts/test.ps1              # Windows: runs the suite in a Linux container (Docker Desktop)
+cargo test
 ```
 
-Windows needs the container because Laravel for Rust 0.2 can't start its SQLite test databases on
-Windows paths. CI runs formatting, clippy (warnings as errors) and the full suite on every push.
+CI runs formatting, clippy (warnings as errors) and the full suite on every push.

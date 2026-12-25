@@ -10,7 +10,7 @@ use crate::domain::identity::{accounts, sessions};
 /// Signs in with email and password on a new device. Five failed attempts a minute per email and IP.
 pub async fn store(login: ValidRequest<Login>) -> laravel::Result<Created<SignedIn>> {
     let limit = Limit::per_minute(5);
-    let key = format!("login:{}|{}", login.email, login.request().ip());
+    let key = format!("login:{}|{}", login.email, login.request().ip_network());
 
     rate_limit::check(&key, limit).await??;
 

@@ -18,8 +18,6 @@ pub fn routes(route: &mut Router) {
             .middleware(RequireVerifiedEmail)
             .group(projects);
     });
-
-    route.fallback(async || laravel::abort(404));
 }
 
 /// `/api/v1/projects/…`: signed in with a verified email.

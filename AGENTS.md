@@ -8,4 +8,4 @@ A Turborepo monorepo.
 - `docs/plans/` — design plans for the whole project (e.g. `projects-domain.md`).
 
 Commands from the root: `npm run dev`, `npm run lint`, `npm run test` (Turborepo runs each app's
-task). App-specific commands (`laravel …`, `cargo …`, `./scripts/test.ps1`) run inside `apps/api`.
+task). App-specific commands (`laravel …`, `cargo …`) run inside `apps/api`.
